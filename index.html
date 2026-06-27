@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="uz">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Imtihon Testi - O'zlashtirish rejimi</title>
+    <style>
+      body { font-family: "Segoe UI", sans-serif; background: #eef2f3; display: flex; justify-content: center; padding: 20px; }
+      .quiz-card { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1); width: 100%; max-width: 600px; }
+      .option-btn { display: block; width: 100%; padding: 12px; margin: 8px 0; border: 1px solid #ddd; border-radius: 6px; cursor: pointer; background: #fff; text-align: left; transition: 0.2s; }
+      .option-btn:hover { background: #f0f7ff; border-color: #007bff; }
+      .option-btn.selected { background: #007bff; color: white; border-color: #0056b3; }
+      .next-btn { background: #28a745; color: white; border: none; padding: 12px 20px; border-radius: 6px; cursor: pointer; width: 100%; margin-top: 15px; font-weight: bold; }
+      .result-item { margin-bottom: 15px; padding: 12px; border-left: 5px solid #ccc; background: #f9f9f9; }
+      .wrong-item { border-left-color: #dc3545; }
+      #start-screen { text-align: center; }
+      input { padding: 10px; width: 80%; margin-bottom: 10px; border: 1px solid #ccc; border-radius: 5px; }
+    </style>
+  </head>
+
+  <body>
+    <div class="quiz-card" id="quiz-card">
+      <div id="start-screen">
+        <h3>Testni boshlash uchun ismingizni kiriting:</h3>
+        <input type="text" id="user-name" placeholder="Ismingiz..." required>
+        <button class="next-btn" onclick="startQuiz()">Boshlash</button>
+      </div>
+      <div id="quiz-content" style="display:none;">
+        <div id="question-box"></div>
+        <button class="next-btn" id="next-btn" onclick="nextQuestion()">Keyingi savol</button>
+      </div>
+    </div>
+
+    <script src="savollar.js"></script>
+    <script>
+      function shuffle(array) { return array.sort(() => Math.random() - 0.5); }
+
+      const shuffledQuestions = shuffle([...questions]);
+      let currentIdx = 0, score = 0, results = [];
+      const qBox = document.getElementById("question-box");
+      let selectedAnswer = null;
+
+      function startQuiz() {
+        const name = document.getElementById("user-name").value;
+        if(!name) { alert("Ismingizni kiriting!"); return; }
+        document.getElementById("start-screen").style.display = "none";
+        document.getElementById("quiz-content").style.display = "block";
+        loadQuestion();
+      }
+
+      function loadQuestion() {
+        if (currentIdx >= shuffledQuestions.length) { showFinalResults(); return; }
+        const q = shuffledQuestions[currentIdx];
+        const shuffledOptions = shuffle([...q.options]);
+        let html = `<h3>${currentIdx + 1}-savol:</h3><p>${q.question}</p>`;
+        shuffledOptions.forEach((opt) => {
+          html += `<button class="option-btn" onclick="select(this, '${opt}')">${opt}</button>`;
+        });
+        qBox.innerHTML = html;
+        selectedAnswer = null;
+      }
+
+      function select(btn, val) {
+        document.querySelectorAll(".option-btn").forEach((b) => b.classList.remove("selected"));
+        btn.classList.add("selected");
+        selectedAnswer = val;
+      }
+
+      function nextQuestion() {
+        if (!selectedAnswer) { alert("Iltimos, javobni tanlang!"); return; }
+        const q = shuffledQuestions[currentIdx];
+        const isCorrect = selectedAnswer === q.correct;
+        if (isCorrect) score++;
+        results.push({ question: q.question, yourAnswer: selectedAnswer, correctAnswer: q.correct, isCorrect: isCorrect });
+        currentIdx++;
+        loadQuestion();
+      }
+
+      async function showFinalResults() {
+        const userName = document.getElementById("user-name").value;
+        const wrongAnswers = results.filter((res) => !res.isCorrect);
+        
+        // Telegramga yuborish
+        const msg = `🎓 Yangi natija!\n👤 Ism: ${userName}\n✅ To'g'ri: ${score}\n❌ Xato: ${wrongAnswers.length}`;
+        const botToken = "8860268302:AAFSlHbg6SdsH3Jc7Ogqmwv4Vh5QI5LOEKs";
+        const chatId = "8256882953";
+        fetch(`https://api.telegram.org/bot${botToken}/sendMessage?chat_id=${chatId}&text=${encodeURIComponent(msg)}`);
+
+        // Ekranga chiqarish
+        let html = `<h2>Test yakunlandi!</h2><p>Siz <b>${score}</b> ta to'g'ri, <b>${wrongAnswers.length}</b> ta xato javob berdingiz.</p><hr>`;
+        if (wrongAnswers.length > 0) {
+          html += `<h3>Xatolar tahlili:</h3>`;
+          wrongAnswers.forEach((res, i) => {
+            html += `<div class="result-item wrong-item">
+              <p><b>${i + 1}. ${res.question}</b></p>
+              <p>Sizning javobingiz: <span style="color:red;">${res.yourAnswer}</span></p>
+              <p>To'g'ri javob: <span style="color:green;"><b>${res.correctAnswer}</b></span></p>
+            </div>`;
+          });
+        } else {
+          html += `<p style="color:green; font-size:1.2em;">Barakalla! Hammasi to'g'ri!</p>`;
+        }
+        document.getElementById("quiz-card").innerHTML = html;
+      }
+    </script>
+  </body>
+</html>
